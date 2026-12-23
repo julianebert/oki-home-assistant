@@ -29,6 +29,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: OkiConfigEntry) -> bool:
     entry.runtime_data = data
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_create_background_task(
+        hass, data.cook_mode.async_listen(), "oki cook mode"
+    )
     return True
 
 

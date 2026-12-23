@@ -6,7 +6,7 @@ Verbindet [oki](https://oki.julianebert.de), die App für Rezepte, Wochenplan un
 
 | Entität | Inhalt | Aktualisierung |
 |---|---|---|
-| `binary_sensor.oki_kochmodus` | An, solange jemand im Haushalt den Kochmodus offen hat. Attribut `recipes`: Titel der Rezepte | alle 15 Sekunden |
+| `binary_sensor.oki_kochmodus` | An, solange jemand im Haushalt den Kochmodus offen hat. Attribut `recipes`: Titel der Rezepte | sofort |
 | `sensor.oki_abendessen_heute` | Geplante Gerichte oder `Nichts geplant`. Attribut `dishes`: je Gericht `title`, `servings`, `prep_minutes`, `cook_minutes`, `url`, `image_url` | jede Minute |
 | `todo.oki_<name der liste>` | Eine To-do-Liste je Einkaufsliste, mit Hinzufügen, Umbenennen, Abhaken und Löschen. Der Zustand ist die Zahl offener Einträge | jede Minute |
 
@@ -14,7 +14,8 @@ Ist Home Assistant nicht auf Deutsch eingestellt, heißen die ersten beiden `bin
 
 **Gut zu wissen**
 
-- Schließt jemand den Kochmodus, ist er nach höchstens etwa 15 Sekunden aus. Wird das Handy gesperrt oder geht der Akku aus, dauert es bis zu drei Minuten.
+- Home Assistant hält dafür eine Verbindung zu oki offen. Fällt sie aus, fragt es den Kochmodus alle 15 Sekunden ab, bis sie wieder steht.
+- Schließt jemand den Kochmodus, geht er sofort aus. Wird das Handy gesperrt oder geht der Akku aus, dauert es bis zu vier Minuten.
 - Einträge wie `500 g Mehl` erkennt oki mit Menge, Einheit und Kategorie. Steht die Zutat schon offen auf der Liste, zählt oki die Menge dazu.
 
 ## Installieren

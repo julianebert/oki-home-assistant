@@ -1,14 +1,19 @@
 """Tests against a mocked oki API."""
 
+import asyncio
+from collections.abc import AsyncGenerator, Callable
 from datetime import timedelta
 from typing import Any
+from unittest.mock import patch
 
+import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
 )
 from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClientMocker
 
+from custom_components.oki.api import CONNECTED, OkiError
 from homeassistant.config_entries import SOURCE_REAUTH, SOURCE_USER, ConfigEntryState
 from homeassistant.const import CONF_API_TOKEN, CONF_URL
 from homeassistant.core import HomeAssistant
@@ -57,6 +62,28 @@ def mock_cook_mode(mock: AiohttpClientMocker, *recipes: str) -> None:
     )
 
 
+@pytest.fixture(autouse=True)
+def events() -> Any:
+    """Replace the open connection: put events or errors, None closes it."""
+    queue: asyncio.Queue[str | Exception | None] = asyncio.Queue()
+
+    async def listen(_: Any) -> AsyncGenerator[str]:
+        while (event := await queue.get()) is not None:
+            if isinstance(event, Exception):
+                raise event
+            yield event
+
+    with patch("custom_components.oki.api.OkiClient.listen_cook_mode", listen):
+        yield queue
+
+
+async def wait_for(condition: Callable[[], bool]) -> None:
+    """Wait until background work leads to the condition."""
+    async with asyncio.timeout(2):
+        while not condition():
+            await asyncio.sleep(0.01)
+
+
 async def setup(hass: HomeAssistant) -> MockConfigEntry:
     """Set up the integration."""
     entry = MockConfigEntry(domain="oki", unique_id="u1", data=DATA, title="oki")
@@ -69,7 +96,8 @@ async def setup(hass: HomeAssistant) -> MockConfigEntry:
 async def tick(hass: HomeAssistant, seconds: int) -> None:
     """Let time pass so that the coordinators poll again."""
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
-    await hass.async_block_till_done(wait_background_tasks=True)
+    await asyncio.sleep(0.05)
+    await hass.async_block_till_done()
 
 
 def state_of(hass: HomeAssistant, entity_id: str) -> str:
@@ -240,3 +268,83 @@ async def test_new_key_after_revocation(
     await hass.async_block_till_done()
     assert entry.data[CONF_API_TOKEN] == "oki_ha_new"
     assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_live_cook_mode(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    events: asyncio.Queue[str | Exception | None],
+) -> None:
+    """Events switch the sensor without waiting for the next poll."""
+    mock_state(aioclient_mock)
+    mock_cook_mode(aioclient_mock)
+    entry = await setup(hass)
+    cook_mode = entry.runtime_data.cook_mode
+    events.put_nowait(CONNECTED)
+    await wait_for(lambda: cook_mode.update_interval == timedelta(seconds=60))
+
+    states: list[tuple[str, list[str]]] = []
+    stop = hass.bus.async_listen(
+        "state_changed",
+        lambda event: states.append(
+            (
+                event.data["new_state"].state,
+                event.data["new_state"].attributes.get("recipes"),
+            )
+        ),
+    )
+    aioclient_mock.clear_requests()
+    mock_cook_mode(aioclient_mock, "Linsensuppe")
+    events.put_nowait("create")
+    await wait_for(lambda: len(states) == 2)
+    # Erst schalten, dann den Titel nachreichen.
+    assert states == [("on", []), ("on", ["Linsensuppe"])]
+
+    calls = aioclient_mock.call_count
+    events.put_nowait("update")
+    await wait_for(events.empty)
+    assert aioclient_mock.call_count == calls
+
+    aioclient_mock.clear_requests()
+    mock_cook_mode(aioclient_mock)
+    events.put_nowait("delete")
+    await wait_for(lambda: len(states) == 3)
+    assert states[-1] == ("off", [])
+    stop()
+
+    # Fällt die Verbindung aus, wird wieder öfter abgefragt.
+    events.put_nowait(OkiError("weg"))
+    await wait_for(lambda: cook_mode.update_interval == timedelta(seconds=15))
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_outdated_answer(
+    hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
+    events: asyncio.Queue[str | Exception | None],
+) -> None:
+    """An answer from before the event does not switch the sensor off again."""
+    mock_state(aioclient_mock)
+    mock_cook_mode(aioclient_mock)
+    entry = await setup(hass)
+    cook_mode = entry.runtime_data.cook_mode
+    old, new = cook_mode.data, type(cook_mode.data)(True, ["Linsensuppe"])
+    answer = asyncio.Event()
+    calls = 0
+
+    async def get_cook_mode(_: Any) -> Any:
+        nonlocal calls
+        calls += 1
+        if calls > 1:
+            return new
+        await answer.wait()
+        return old
+
+    with patch("custom_components.oki.api.OkiClient.get_cook_mode", get_cook_mode):
+        poll = hass.async_create_task(cook_mode.async_refresh())
+        await wait_for(lambda: calls == 1)
+        events.put_nowait("create")
+        await wait_for(lambda: cook_mode.data.active)
+        answer.set()
+        await poll
+    assert cook_mode.data == new

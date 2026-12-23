@@ -1,12 +1,18 @@
 """Client for the oki API."""
 
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass
 from datetime import date
+import json
 from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
 
 TIMEOUT = ClientTimeout(total=20)
+# PocketBase beendet eine Verbindung ohne Ereignisse nach fünf Minuten selbst.
+STREAM_TIMEOUT = ClientTimeout(total=None, sock_connect=20, sock_read=330)
+
+CONNECTED = "connected"
 
 
 class OkiError(Exception):
@@ -80,6 +86,40 @@ class OkiClient:
             return CookMode(active=data["active"], recipes=data["recipes"])
         except (KeyError, TypeError) as err:
             raise OkiError("Unexpected response") from err
+
+    async def listen_cook_mode(self) -> AsyncGenerator[str]:
+        """Yield CONNECTED, then "create", "update" or "delete" per cook mode change.
+
+        Ends when the server closes the connection.
+        """
+        stream = await self._request("GET", "cook-mode/stream")
+        try:
+            url, subscription = stream["url"], stream["subscription"]
+            async with self._session.get(
+                url,
+                headers={"Accept": "text/event-stream"},
+                timeout=STREAM_TIMEOUT,
+            ) as response:
+                response.raise_for_status()
+                async for line in response.content:
+                    if not line.startswith(b"data:"):
+                        continue
+                    data = json.loads(line[5:])
+                    if "clientId" not in data:
+                        yield data["action"]
+                        continue
+                    async with self._session.post(
+                        url,
+                        json={
+                            "clientId": data["clientId"],
+                            "subscriptions": [subscription],
+                        },
+                        timeout=TIMEOUT,
+                    ) as result:
+                        result.raise_for_status()
+                    yield CONNECTED
+        except (ClientError, TimeoutError, ValueError, KeyError, TypeError) as err:
+            raise OkiError(str(err) or type(err).__name__) from err
 
     async def get_state(self, day: date) -> OkiState:
         """Return the shopping lists and the dinner of the given day."""
