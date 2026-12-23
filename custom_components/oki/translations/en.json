@@ -1,0 +1,67 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Create the access key in oki under Einstellungen > Home Assistant.",
+        "data": {
+          "url": "oki address",
+          "api_token": "Access key"
+        }
+      },
+      "reauth_confirm": {
+        "title": "New access key required",
+        "description": "The previous key is no longer valid. Create a new one in oki under Einstellungen > Home Assistant.",
+        "data": {
+          "api_token": "Access key"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot reach oki. Check the address and try again.",
+      "invalid_auth": "The access key is not valid.",
+      "invalid_url": "Enter a full address including https://."
+    },
+    "abort": {
+      "already_configured": "This oki account is already connected.",
+      "reauth_successful": "The new key has been saved.",
+      "wrong_account": "The key belongs to a different oki account."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "cook_mode": {
+        "name": "Cook mode",
+        "state": {
+          "on": "Active",
+          "off": "Inactive"
+        },
+        "state_attributes": {
+          "recipes": {
+            "name": "Recipes"
+          }
+        }
+      }
+    },
+    "sensor": {
+      "dinner_today": {
+        "name": "Dinner today",
+        "state_attributes": {
+          "dishes": {
+            "name": "Dishes"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "The access key is not valid."
+    },
+    "cannot_connect": {
+      "message": "Cannot reach oki: {error}"
+    },
+    "change_failed": {
+      "message": "The shopping list could not be changed: {error}"
+    }
+  }
+}

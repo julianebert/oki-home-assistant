@@ -1,0 +1,10 @@
+target-version = "py314"
+
+[lint]
+extend-select = ["I", "UP", "B", "D", "SIM"]
+ignore = ["D203", "D213"]
+
+[lint.isort]
+force-sort-within-sections = true
+known-first-party = ["homeassistant"]
+combine-as-imports = true

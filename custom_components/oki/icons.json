@@ -1,0 +1,16 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "cook_mode": {
+        "default": "mdi:pot-outline",
+        "state": { "on": "mdi:pot-steam" }
+      }
+    },
+    "sensor": {
+      "dinner_today": { "default": "mdi:silverware-fork-knife" }
+    },
+    "todo": {
+      "shopping_list": { "default": "mdi:cart-outline" }
+    }
+  }
+}

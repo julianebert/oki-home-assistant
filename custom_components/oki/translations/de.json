@@ -1,0 +1,67 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "description": "Den Zugangsschlüssel erzeugst du in oki unter Einstellungen > Home Assistant.",
+        "data": {
+          "url": "Adresse von oki",
+          "api_token": "Zugangsschlüssel"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neuer Zugangsschlüssel nötig",
+        "description": "Der bisherige Schlüssel gilt nicht mehr. Erzeuge in oki unter Einstellungen > Home Assistant einen neuen.",
+        "data": {
+          "api_token": "Zugangsschlüssel"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "oki ist nicht erreichbar. Prüfe die Adresse und versuche es erneut.",
+      "invalid_auth": "Der Zugangsschlüssel ist ungültig.",
+      "invalid_url": "Gib eine vollständige Adresse mit https:// ein."
+    },
+    "abort": {
+      "already_configured": "Dieses oki-Konto ist schon verbunden.",
+      "reauth_successful": "Der neue Schlüssel ist gespeichert.",
+      "wrong_account": "Der Schlüssel gehört zu einem anderen oki-Konto."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "cook_mode": {
+        "name": "Kochmodus",
+        "state": {
+          "on": "Aktiv",
+          "off": "Inaktiv"
+        },
+        "state_attributes": {
+          "recipes": {
+            "name": "Rezepte"
+          }
+        }
+      }
+    },
+    "sensor": {
+      "dinner_today": {
+        "name": "Abendessen heute",
+        "state_attributes": {
+          "dishes": {
+            "name": "Gerichte"
+          }
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Der Zugangsschlüssel ist ungültig."
+    },
+    "cannot_connect": {
+      "message": "oki ist nicht erreichbar: {error}"
+    },
+    "change_failed": {
+      "message": "Die Einkaufsliste konnte nicht geändert werden: {error}"
+    }
+  }
+}
